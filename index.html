@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>바나나의 치킨 사냥 - 과일 슈터</title>
+    <style>
+        body { 
+            margin: 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            background: #f0f8ff;
+            font-family: Arial, sans-serif;
+        }
+        #gameContainer {
+            text-align: center;
+        }
+        canvas { 
+            border: 3px solid #4169e1; 
+            background: #87ceeb;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        #gameInfo {
+            margin: 15px 0;
+            font-size: 24px;
+            font-weight: bold;
+            color: #2e8b57;
+        }
+        #instructions {
+            margin-top: 15px;
+            font-size: 16px;
+            color: #555;
+            background: #fffacd;
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #ffd700;
+        }
+        .encouragement {
+            color: #ff6347;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        #controlButtons {
+            margin-top: 15px;
+            text-align: center;
+        }
+        .gameButton {
+            background: #4169e1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 0 10px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .gameButton:hover {
+            background: #2e4db8;
+        }
+        .gameButton:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div class="encouragement">🌸 마을 주민 바나나의 잔잔한 치킨 사냥! 🏪</div>
+        <div id="gameInfo">점수: 0 🏆 | 총: 기본 🎯</div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div id="instructions">
+            ← → 키로 이동 | ↑키로 날아가기 | T키로 점프 | U키로 더블점프 | R키로 슈퍼점프 | I키로 울트라점프 | 엔터키로 우주비행 | 스페이스로 발사 | Q키: 바나나 | A키: 사과 | W키: 수박
+        </div>
+        <div class="encouragement" id="encouragementText">게임 시작! 치킨들을 물리쳐보자! ⭐</div>
+        <div id="controlButtons">
+            <button class="gameButton" id="playButton">플레이</button>
+            <button class="gameButton" id="pauseButton">멈추기</button>
+        </div>
+    </div>
+
+    <script>
+        // 🌸 마을 주민 바나나의 잔잔한 치킨 사냥 게임!
+        console.log("🌸 마을 주민 바나나의 잔잔한 치킨 사냥이 시작되었어!");
+        
+        // 🎵 배경음악 시스템
+        let backgroundMusic = null;
+        let soundEffects = {};
+        
+        // 🎵 배경음악 초기화
+        function initBackgroundMusic() {
+            // Web Audio API 사용
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // 마을 배경음악 생성 (실시간으로 생성)
+            function createVillageAmbience() {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                // 마을 느낌의 저주파 사인파
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(80, audioContext.currentTime);
+                
+                // 볼륨 조절
+                gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.02, audioContext.currentTime + 4);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 4);
+                
+                // 반복 재생
+                setTimeout(createVillageAmbience, 4000);
+            }
+            
+            // 마을 효과음 생성
+            function createVillageEffects() {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                const filter = audioContext.createBiquadFilter();
+                
+                oscillator.connect(filter);
+                filter.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                // 필터 설정 (마을 느낌)
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(150, audioContext.currentTime);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(100 + Math.random() * 50, audioContext.currentTime);
+                
+                gainNode.gain.setValueAtTime(0.03, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 3);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 3);
+                
+                // 랜덤 간격으로 재생
+                setTimeout(createVillageEffects, 3000 + Math.random() * 3000);
+            }
+            
+            // 시작
+            createVillageAmbience();
+            createVillageEffects();
+        }
+        
+        // 🎵 효과음 재생 함수
+        function playSoundEffect(type) {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            switch(type) {
+                case 'shoot':
+                    // 총알 발사음
+                    const shootOsc = audioContext.createOscillator();
+                    const shootGain = audioContext.createGain();
+                    shootOsc.connect(shootGain);
+                    shootGain.connect(audioContext.destination);
+                    
+                    shootOsc.type = 'square';
+                    shootOsc.frequency.setValueAtTime(800, audioContext.currentTime);
+                    shootOsc.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.1);
+                    
+                    shootGain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    shootGain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    
+                    shootOsc.start();
+                    shootOsc.stop(audioContext.currentTime + 0.1);
+                    break;
+                    
+                case 'explosion':
+                    // 폭발음
+                    const explosionOsc = audioContext.createOscillator();
+                    const explosionGain = audioContext.createGain();
+                    explosionOsc.connect(explosionGain);
+                    explosionGain.connect(audioContext.destination);
+                    
+                    explosionOsc.type = 'sawtooth';
+                    explosionOsc.frequency.setValueAtTime(200, audioContext.currentTime);
+                    explosionOsc.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.3);
+                    
+                    explosionGain.gain.setValueAtTime(0.4, audioContext.currentTime);
+                    explosionGain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    
+                    explosionOsc.start();
+                    explosionOsc.stop(audioContext.currentTime + 0.3);
+                    break;
+                    
+                case 'powerup':
+                    // 파워업음
+                    const powerupOsc = audioContext.createOscillator();
+                    const powerupGain = audioContext.createGain();
+                    powerupOsc.connect(powerupGain);
+                    powerupGain.connect(audioContext.destination);
+                    
+                    powerupOsc.type = 'sine';
+                    powerupOsc.frequency.setValueAtTime(400, audioContext.currentTime);
+                    powerupOsc.frequency.exponentialRampToValueAtTime(800, audioContext.currentTime + 0.2);
+                    
+                    powerupGain.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    powerupGain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    
+                    powerupOsc.start();
+                    powerupOsc.stop(audioContext.currentTime + 0.2);
+                    break;
+                    
+                case 'jump':
+                    // 점프음
+                    const jumpOsc = audioContext.createOscillator();
+                    const jumpGain = audioContext.createGain();
+                    jumpOsc.connect(jumpGain);
+                    jumpGain.connect(audioContext.destination);
+                    
+                    jumpOsc.type = 'sine';
+                    jumpOsc.frequency.setValueAtTime(300, audioContext.currentTime);
+                    jumpOsc.frequency.exponentialRampToValueAtTime(600, audioContext.currentTime + 0.1);
+                    
+                    jumpGain.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    jumpGain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    
+                    jumpOsc.start();
+                    jumpOsc.stop(audioContext.currentTime + 0.1);
+                    break;
+            }
+        }
+        
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('gameInfo');
+        const encouragementDisplay = document.getElementById('encouragementText');
+        const playButton = document.getElementById('playButton');
+        const pauseButton = document.getElementById('pauseButton');
+
+        // 🎯 게임 상태
+        let gameState = {
+            score: 0,
+            gameOver: false,
+            frameCount: 0,
+            currentWeapon: 'banana', // banana, apple, watermelon
+            weaponLevel: 1,
+            isPaused: false,
+            health: 3 // 생명력 3개
+        };
+
+        // 🍌 바나나 주인공 (마을 주민)
+        const player = {
+            x: 100,
+            y: 200,
+            width: 40,
+            height: 50,
+            velocityY: 0,
+            isJumping: false,
+            canDoubleJump: false,
+            jumpCount: 0,
+            direction: 1, // 1: 오른쪽, -1: 왼쪽
+            isWalking: false // 마을 주민 걷기 상태
+        };
+
+        // 🎯 총알들
+        let bullets = [];
+
+        // 🐔 치킨 적들
+        let chickens = [];
+
+        // 🦅 하늘 적들 (날개 달린 치킨)
+        let skyEnemies = [];
+
+        // 🍗 대왕 닭다리 (최종 보스)
+        let kingChicken = null;
+
+        // 🚀 에어 바운스 코스
+        let bouncePads = [];
+
+        // ☁️ 구름들
+        let clouds = [];
+
+        // ⌨️ 키보드 상태
+        const keys = {};
+
+        // 격려 메시지들
+        const encouragementMessages = [
+            "정말 잘하고 있어! ⭐",
+            "치킨 사냥의 달인이 될 거야! 🎯",
+            "총알이 정확히 맞아! 🎯",
+            "계속 해보자! 넌 정말 대단해! 💫",
+            "와우! 정말 훌륭한 사냥꾼이야! 💡"
+        ];
+
+        // 키보드 이벤트
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            // R키: 다시 시작
+            if ((e.key === 'r' || e.key === 'R') && gameState.gameOver) {
+                resetGame();
+                console.log("🔄 새로운 시작! 이번엔 더 잘할 수 있을 거야!");
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+            
+            // 점프 키 상태 초기화
+            if (e.key === 't' || e.key === 'T') {
+                keys['tPressed'] = false;
+            }
+            if (e.key === 'u' || e.key === 'U') {
+                keys['uPressed'] = false;
+            }
+            if (e.key === 'r' || e.key === 'R') {
+                keys['rPressed'] = false;
+            }
+            if (e.key === 'i' || e.key === 'I') {
+                keys['iPressed'] = false;
+            }
+        });
+
+        // 🎮 버튼 클릭 이벤트
+        playButton.addEventListener('click', () => {
+            if (gameState.isPaused) {
+                gameState.isPaused = false;
+                playButton.textContent = '플레이';
+                pauseButton.textContent = '멈추기';
+                playButton.disabled = true;
+                pauseButton.disabled = false;
+                console.log("▶️ 게임 재개!");
+                showEncouragement("게임이 재개되었어! 계속 해보자! ▶️");
+            }
+        });
+
+        pauseButton.addEventListener('click', () => {
+            if (!gameState.isPaused) {
+                gameState.isPaused = true;
+                playButton.textContent = '재개';
+                pauseButton.textContent = '일시정지';
+                playButton.disabled = false;
+                pauseButton.disabled = true;
+                console.log("⏸️ 게임 일시정지!");
+                showEncouragement("게임이 일시정지되었어! 잠시 쉬어보자! ⏸️");
+            }
+        });
+
+        // 🎯 총알 발사 함수
+        function shootBullet() {
+            const bullet = {
+                x: player.x + (player.direction > 0 ? player.width : 0),
+                y: player.y + player.height / 2,
+                width: 15,
+                height: 8,
+                speed: player.direction * 15,
+                weapon: gameState.currentWeapon,
+                damage: gameState.weaponLevel
+            };
+            bullets.push(bullet);
+            
+            // 🎵 발사음 재생
+            playSoundEffect('shoot');
+            
+            const weaponNames = {
+                'banana': '바나나',
+                'apple': '사과',
+                'watermelon': '수박'
+            };
+            console.log(`🎯 ${weaponNames[gameState.currentWeapon]} 발사!`);
+            showEncouragement(`${weaponNames[gameState.currentWeapon]} 발사! 🎯`);
+        }
+
+        // 🐔 치킨 생성 함수
+        function spawnChicken() {
+            chickens.push({
+                x: canvas.width,
+                y: 300,
+                width: 35,
+                height: 45,
+                speed: -2 - Math.random() * 2,
+                health: 1,
+                color: '#ff6b35'
+            });
+            console.log("🐔 새로운 치킨이 나타났어! 사냥해보자!");
+        }
+
+        // 🦅 하늘 적 생성 함수
+        function spawnSkyEnemy() {
+            skyEnemies.push({
+                x: canvas.width,
+                y: Math.random() * 100 + 50, // 하늘 중간 높이
+                width: 40,
+                height: 40,
+                speed: -1 - Math.random() * 1,
+                health: 2,
+                color: '#87ceeb' // 하늘 색상
+            });
+            console.log("🦅 새로운 하늘 적이 나타났어!");
+        }
+
+        // 🍗 대왕 닭다리 생성 함수
+        function spawnKingChicken() {
+            kingChicken = {
+                x: canvas.width,
+                y: 200, // 하늘 중간 높이
+                width: 60,
+                height: 60,
+                speed: -0.5, // 천천히 이동
+                health: 10,
+                color: '#ffd700', // 금색
+                isBoss: true
+            };
+            console.log("🍗 새로운 대왕 닭다리가 나타났어!");
+        }
+
+        // 🚀 바운스 패드 생성 함수
+        function spawnBouncePad() {
+            bouncePads.push({
+                x: canvas.width,
+                y: Math.random() * 200 + 50, // 하늘 높이
+                width: 60,
+                height: 20,
+                color: '#ff69b4', // 분홍색
+                bouncePower: 45 // 울트라 바운스 파워!
+            });
+            console.log("🚀 새로운 바운스 패드가 나타났어!");
+        }
+
+
+
+        // ☁️ 구름 생성 함수
+        function spawnCloud() {
+            clouds.push({
+                x: canvas.width,
+                y: Math.random() * 150 + 50, // 하늘 중간 높이
+                width: 60 + Math.random() * 40,
+                height: 30 + Math.random() * 20,
+                speed: -0.5 - Math.random() * 0.5,
+                opacity: 0.7 + Math.random() * 0.3
+            });
+            console.log("☁️ 새로운 구름이 나타났어!");
+        }
+
+        // 격려 메시지 표시 함수
+        function showEncouragement(message) {
+            encouragementDisplay.textContent = message;
+            encouragementDisplay.style.color = '#ff6347';
+            setTimeout(() => {
+                encouragementDisplay.textContent = "계속 해보자! 정말 잘하고 있어! ⭐";
+                encouragementDisplay.style.color = '#2e8b57';
+            }, 2000);
+        }
+
+        // 🎯 게임 업데이트 함수
+        function update() {
+            if (gameState.gameOver || gameState.isPaused) return;
+
+            gameState.frameCount++;
+
+            // 🏃‍♂️ 주인공 이동
+            if (keys['ArrowLeft'] && player.x > 0) {
+                player.x -= 5;
+                player.direction = -1;
+            }
+            if (keys['ArrowRight'] && player.x < canvas.width - player.width) {
+                player.x += 5;
+                player.direction = 1;
+            }
+            if (keys['ArrowUp']) {
+                player.y -= 8; // 위로 더 빠르게 날아가기!
+                console.log("🦅 위로 높이 날아가기!");
+            }
+
+            // 🦘 점프 시스템
+            if ((keys['t'] || keys['T']) && !player.isJumping && !keys['tPressed']) {
+                keys['tPressed'] = true; // T키가 눌렸음을 표시
+                player.velocityY = -20; // 일반 점프 높이 강화!
+                player.isJumping = true;
+                player.canDoubleJump = true;
+                player.jumpCount = 1;
+                
+                // 🎵 점프음 재생
+                playSoundEffect('jump');
+                
+                console.log("🦘 T키로 점프!");
+                showEncouragement("멋진 점프! 🦘");
+            }
+
+            // 🦘 더블점프 시스템
+            if ((keys['u'] || keys['U']) && player.isJumping && player.canDoubleJump && !keys['uPressed']) {
+                keys['uPressed'] = true; // U키가 눌렸음을 표시
+                player.velocityY = -18; // 더블점프 높이 강화!
+                player.canDoubleJump = false;
+                player.jumpCount = 2;
+                console.log("🦘 더블점프!");
+                showEncouragement("더블점프! 대단해! 🦘");
+            }
+
+            // 🦘 슈퍼점프 시스템
+            if ((keys['r'] || keys['R']) && !player.isJumping && !keys['rPressed']) {
+                keys['rPressed'] = true; // R키가 눌렸음을 표시
+                player.velocityY = -35; // 슈퍼점프 높이 강화!
+                player.isJumping = true;
+                player.canDoubleJump = true;
+                player.jumpCount = 1;
+                console.log("🚀 슈퍼점프!");
+                showEncouragement("슈퍼점프! 하늘을 날아! 🚀");
+            }
+
+            // 🌟 울트라 점프 시스템 (구름 위로!)
+            if ((keys['i'] || keys['I']) && !player.isJumping && !keys['iPressed']) {
+                keys['iPressed'] = true; // I키가 눌렸음을 표시
+                player.velocityY = -50; // 울트라 점프! 구름 위로!
+                player.isJumping = true;
+                player.canDoubleJump = true;
+                player.jumpCount = 1;
+                console.log("🌟 울트라 점프! 구름 위로!");
+                showEncouragement("울트라 점프! 구름 위로! 🌟");
+            }
+
+            // 🚀 우주 비행 시스템 (엔터키)
+            if (keys['Enter']) {
+                player.y -= 15; // 우주로 고고씽!
+                console.log("🚀 우주로 고고씽!");
+                showEncouragement("우주로 고고씽! 🚀");
+            }
+
+            // 🎯 발사 시스템
+            if (keys[' ']) { // 스페이스바 키
+                shootBullet();
+            }
+
+            // 무기 변경
+            if (keys['q'] || keys['Q']) {
+                gameState.currentWeapon = 'banana';
+                console.log("🍌 바나나 무기로 변경!");
+                showEncouragement("바나나 무기 선택! 🍌");
+            }
+            if (keys['a'] || keys['A']) {
+                gameState.currentWeapon = 'apple';
+                console.log("🍎 사과 무기로 변경!");
+                showEncouragement("사과 무기 선택! 🍎");
+            }
+            if (keys['w'] || keys['W']) {
+                gameState.currentWeapon = 'watermelon';
+                console.log("🍉 수박 무기로 변경!");
+                showEncouragement("수박 무기 선택! 🍉");
+            }
+
+            // 🌍 마을 중력 (평범한 중력)
+            player.velocityY += 0.5; // 평범한 중력
+            player.y += player.velocityY;
+            player.isWalking = true;
+
+            // 🌸 마을 바닥 체크 (잔디 위)
+            if (player.y > 350) {
+                player.y = 350;
+                player.velocityY = 0;
+                player.isJumping = false;
+                player.canDoubleJump = false;
+                player.jumpCount = 0;
+                player.isWalking = false;
+                
+                // 점프 키 상태 초기화
+                keys['tPressed'] = false;
+                keys['uPressed'] = false;
+                keys['rPressed'] = false;
+                keys['iPressed'] = false;
+            }
+
+            // 🎯 총알 움직임
+            bullets.forEach((bullet, index) => {
+                bullet.x += bullet.speed;
+                if (bullet.x > canvas.width + 50 || bullet.x < -50) {
+                    bullets.splice(index, 1);
+                }
+            });
+
+            // 🐔 치킨 생성 (3초마다)
+            if (gameState.frameCount % 180 === 0) {
+                spawnChicken();
+            }
+
+            // 🦅 하늘 적 생성 (5초마다)
+            if (gameState.frameCount % 300 === 0) {
+                spawnSkyEnemy();
+            }
+
+            // 🍗 대왕 닭다리 생성 (15초마다)
+            if (gameState.frameCount % 900 === 0) {
+                spawnKingChicken();
+            }
+
+            // 🚀 바운스 패드 생성 (10초마다)
+            if (gameState.frameCount % 600 === 0) {
+                spawnBouncePad();
+            }
+
+
+
+            // ☁️ 구름 생성 (8초마다)
+            if (gameState.frameCount % 480 === 0) {
+                spawnCloud();
+            }
+
+            // 🐔 치킨 이동
+            chickens.forEach((chicken, index) => {
+                chicken.x += chicken.speed;
+                if (chicken.x < -chicken.width) {
+                    chickens.splice(index, 1);
+                }
+            });
+
+            // 🦅 하늘 적 이동
+            skyEnemies.forEach((enemy, index) => {
+                enemy.x += enemy.speed;
+                if (enemy.x < -enemy.width) {
+                    skyEnemies.splice(index, 1);
+                }
+            });
+
+            // 🍗 대왕 닭다리 이동
+            if (kingChicken) {
+                kingChicken.x += kingChicken.speed;
+                if (kingChicken.x < -kingChicken.width) {
+                    kingChicken = null; // 대왕 닭다리가 화면 밖으로 나갔을 때 초기화
+                }
+            }
+
+            // 🚀 바운스 패드 이동
+            bouncePads.forEach((pad, index) => {
+                pad.x += pad.speed;
+                if (pad.x < -pad.width) {
+                    bouncePads.splice(index, 1);
+                }
+            });
+
+
+
+            // ☁️ 구름 이동
+            clouds.forEach((cloud, index) => {
+                cloud.x += cloud.speed;
+                if (cloud.x < -cloud.width) {
+                    clouds.splice(index, 1);
+                }
+            });
+
+            // 💥 충돌 체크
+            checkCollisions();
+
+            // ☁️ 구름과의 충돌 체크
+            clouds.forEach((cloud, index) => {
+                if (player.x < cloud.x + cloud.width &&
+                    player.x + player.width > cloud.x &&
+                    player.y < cloud.y + cloud.height &&
+                    player.y + player.height > cloud.y) {
+                    
+                    // 구름에 닿으면 10점 획득!
+                    gameState.score += 10; // 구름 점수 수정
+                    clouds.splice(index, 1); // 구름 사라짐
+                    scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: ${gameState.weaponLevel > 1 ? '업그레이드' : '기본'} 🎯`;
+                    
+                    console.log("☁️ 구름에 닿았어! +10점!");
+                    showEncouragement("구름 보너스! +10점! ☁️");
+                    
+                    // 20점마다 총 업그레이드
+                    if (gameState.score >= gameState.weaponLevel * 20) {
+                        gameState.weaponLevel++;
+                        showEncouragement(`총 업그레이드! 레벨 ${gameState.weaponLevel}! 🔥`);
+                        scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: 업그레이드 🎯`;
+                    }
+                }
+            });
+
+            // 🚀 바운스 패드와의 충돌 체크
+            bouncePads.forEach((pad, index) => {
+                if (player.x < pad.x + pad.width &&
+                    player.x + player.width > pad.x &&
+                    player.y < pad.y + pad.height &&
+                    player.y + player.height > pad.y) {
+                    
+                    // 바운스 패드에 닿으면 튀어오르기!
+                    player.velocityY = -pad.bouncePower;
+                    player.isJumping = true;
+                    player.canDoubleJump = true;
+                    
+                    console.log("🚀 바운스 패드에 닿았어! 튀어올라!");
+                    showEncouragement("바운스 패드! 튀어올라! 🚀");
+                }
+            });
+        }
+
+        // 💥 충돌 체크 함수
+        function checkCollisions() {
+            // 총알과 치킨 충돌
+            bullets.forEach((bullet, bIndex) => {
+                chickens.forEach((chicken, cIndex) => {
+                    if (bullet.x < chicken.x + chicken.width &&
+                        bullet.x + bullet.width > chicken.x &&
+                        bullet.y < chicken.y + chicken.height &&
+                        bullet.y + bullet.height > chicken.y) {
+                        
+                        // 치킨 체력 감소
+                        chicken.health -= bullet.damage;
+                        bullets.splice(bIndex, 1);
+                        
+                        if (chicken.health <= 0) {
+                            chickens.splice(cIndex, 1);
+                            gameState.score += 10; // 치킨 점수 수정
+                            scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: ${gameState.weaponLevel > 1 ? '업그레이드' : '기본'} 🎯`;
+                            
+                            // 🎵 폭발음 재생
+                            playSoundEffect('explosion');
+                            
+                            console.log("💥 치킨 사냥 성공! +10점!");
+                            showEncouragement("치킨 사냥 성공! +10점! 🎯");
+                            
+                            // 20점마다 총 업그레이드
+                            if (gameState.score >= gameState.weaponLevel * 20) {
+                                gameState.weaponLevel++;
+                                
+                                // 🎵 파워업음 재생
+                                playSoundEffect('powerup');
+                                
+                                showEncouragement(`총 업그레이드! 레벨 ${gameState.weaponLevel}! 🔥`);
+                                scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: 업그레이드 🎯`;
+                            }
+                        }
+                    }
+                });
+            });
+
+            // 총알과 하늘 적 충돌
+            bullets.forEach((bullet, bIndex) => {
+                skyEnemies.forEach((enemy, eIndex) => {
+                    if (bullet.x < enemy.x + enemy.width &&
+                        bullet.x + bullet.width > enemy.x &&
+                        bullet.y < enemy.y + enemy.height &&
+                        bullet.y + bullet.height > enemy.y) {
+                        
+                        // 하늘 적 체력 감소
+                        enemy.health -= bullet.damage;
+                        bullets.splice(bIndex, 1);
+                        
+                        if (enemy.health <= 0) {
+                            skyEnemies.splice(eIndex, 1);
+                            gameState.score += 10; // 하늘 적 점수 수정
+                            scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: ${gameState.weaponLevel > 1 ? '업그레이드' : '기본'} 🎯`;
+                            
+                            console.log("💥 하늘 적 사냥 성공! +10점!");
+                            showEncouragement("하늘 적 사냥 성공! +10점! 🎯");
+                            
+                            // 20점마다 총 업그레이드
+                            if (gameState.score >= gameState.weaponLevel * 20) {
+                                gameState.weaponLevel++;
+                                showEncouragement(`총 업그레이드! 레벨 ${gameState.weaponLevel}! 🔥`);
+                                scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: 업그레이드 🎯`;
+                            }
+                        }
+                    }
+                });
+            });
+
+            // 총알과 대왕 닭다리 충돌
+            if (kingChicken) {
+                bullets.forEach((bullet, bIndex) => {
+                    if (bullet.x < kingChicken.x + kingChicken.width &&
+                        bullet.x + bullet.width > kingChicken.x &&
+                        bullet.y < kingChicken.y + kingChicken.height &&
+                        bullet.y + bullet.height > kingChicken.y) {
+                        
+                        // 대왕 닭다리 체력 감소
+                        kingChicken.health -= bullet.damage;
+                        bullets.splice(bIndex, 1);
+                        
+                        if (kingChicken.health <= 0) {
+                            kingChicken = null; // 대왕 닭다리가 사라짐
+                            gameState.score += 100; // 대왕 닭다리 점수 수정
+                            scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: ${gameState.weaponLevel > 1 ? '업그레이드' : '기본'} 🎯`;
+                            
+                            console.log("💥 대왕 닭다리 사냥 성공! +100점!");
+                            showEncouragement("대왕 닭다리 사냥 성공! +100점! 🍗");
+                            
+                            // 20점마다 총 업그레이드
+                            if (gameState.score >= gameState.weaponLevel * 20) {
+                                gameState.weaponLevel++;
+                                showEncouragement(`총 업그레이드! 레벨 ${gameState.weaponLevel}! 🔥`);
+                                scoreDisplay.textContent = `점수: ${gameState.score} 🏆 | 총: 업그레이드 🎯`;
+                            }
+                        }
+                    }
+                });
+            }
+
+
+            // 총알과 바운스 패드 충돌
+            bullets.forEach((bullet, bIndex) => {
+                bouncePads.forEach((pad, pIndex) => {
+                    if (bullet.x < pad.x + pad.width &&
+                        bullet.x + bullet.width > pad.x &&
+                        bullet.y < pad.y + pad.height &&
+                        bullet.y + bullet.height > pad.y) {
+                        
+                        // 바운스 패드에 닿으면 총알 반전
+                        bullet.speed *= -1;
+                        bullet.x += bullet.speed; // 현재 위치에서 다시 움직임
+                        
+                        console.log("🚀 바운스 패드에 닿았어! 총알 반전!");
+                        showEncouragement("바운스 패드에 닿았어! 총알 반전! 🚀");
+                    }
+                });
+            });
+
+            // 총알과 구름 충돌
+            bullets.forEach((bullet, bIndex) => {
+                clouds.forEach((cloud, cIndex) => {
+                    if (bullet.x < cloud.x + cloud.width &&
+                        bullet.x + bullet.width > cloud.x &&
+                        bullet.y < cloud.y + cloud.height &&
+                        bullet.y + bullet.height > cloud.y) {
+                        
+                        // 구름을 쏘면 100점 획득!
+                        gameState.score += 100;
+                        clouds.splice(cIndex, 1); // 구름 사라짐
+                        bullets.splice(bIndex, 1); // 총알 사라짐
+                        scoreDisplay.textContent = `점수: ${gameState.score.toExponential(2)} 🏆 | 총: ${gameState.weaponLevel > 1 ? '업그레이드' : '기본'} 🎯`;
+                        
+                        console.log("☁️ 구름을 쐈어! +100점!");
+                        showEncouragement("구름을 쐈어! +100점! ☁️");
+                    }
+                });
+            });
+
+            // 주인공과 치킨 충돌
+            chickens.forEach(chicken => {
+                if (player.x < chicken.x + chicken.width &&
+                    player.x + player.width > chicken.x &&
+                    player.y < chicken.y + chicken.height &&
+                    player.y + player.height > chicken.y) {
+                    
+                    // 생명력 감소
+                    gameState.health--;
+                    chickens.splice(chickens.indexOf(chicken), 1);
+                    
+                    console.log(`💔 생명력 감소! 남은 생명력: ${gameState.health}`);
+                    showEncouragement(`생명력 감소! 남은 생명력: ${gameState.health} 💔`);
+                    
+                    // 생명력이 0이 되면 게임 오버
+                    if (gameState.health <= 0) {
+                        gameState.gameOver = true;
+                        console.log("😢 모든 생명력을 잃었어! 하지만 괜찮아, 다시 해보자!");
+                    }
+                }
+            });
+        }
+
+        // 🎨 그리기 함수
+        function draw() {
+            // 화면 깨끗하게 지우기
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 🌸 잔잔한 마을 배경 그리기
+            drawPeacefulBackground();
+
+            // ☁️ 구름들 그리기
+            clouds.forEach(cloud => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${cloud.opacity})`;
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.width / 3, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.width / 3, cloud.y, cloud.width / 4, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.width / 2, cloud.y, cloud.width / 3, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.width * 2 / 3, cloud.y, cloud.width / 4, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.width, cloud.y, cloud.width / 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 🚀 바운스 패드들 그리기 - 3D 효과
+            bouncePads.forEach(pad => {
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(pad.x + 2, pad.y + 2, pad.width, pad.height);
+                
+                // 바운스 패드
+                ctx.fillStyle = pad.color;
+                ctx.fillRect(pad.x, pad.y, pad.width, pad.height);
+                
+                // 바운스 패드 장식
+                ctx.fillStyle = '#ff1493';
+                ctx.fillRect(pad.x + 10, pad.y + 5, 10, 10);
+                ctx.fillRect(pad.x + 25, pad.y + 5, 10, 10);
+                ctx.fillRect(pad.x + 40, pad.y + 5, 10, 10);
+            });
+
+            // 🍌 바나나 주인공 그리기 (마을 주민) - 3D 효과
+            // 그림자
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(player.x + 3, player.y + 3, player.width, player.height);
+            
+            // 바나나 몸체 (마을 주민 복장)
+            ctx.fillStyle = '#ffff00';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // 마을 주민 모자
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(player.x + 10, player.y + 5, 20, 10);
+            
+            // 마을 주민 셔츠
+            ctx.fillStyle = '#4169E1';
+            ctx.fillRect(player.x + 5, player.y + 15, 30, 20);
+            
+            // 바나나 얼굴
+            ctx.fillStyle = '#ffd700';
+            ctx.beginPath();
+            ctx.arc(player.x + 20, player.y + 15, 10, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 눈
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(player.x + 17, player.y + 12, 2, 0, Math.PI * 2);
+            ctx.arc(player.x + 23, player.y + 12, 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 마을 주민 총 그리기 - 3D 효과
+            ctx.fillStyle = '#8B4513';
+            if (player.direction > 0) {
+                ctx.fillRect(player.x + 35, player.y + 20, 15, 5);
+            } else {
+                ctx.fillRect(player.x - 10, player.y + 20, 15, 5);
+            }
+            
+            // 마을 주민 걷기 효과 (걸을 때)
+            if (player.isWalking) {
+                ctx.fillStyle = 'rgba(144, 238, 144, 0.3)';
+                ctx.fillRect(player.x - 5, player.y - 5, player.width + 10, player.height + 10);
+                
+                // 걷기 입자들
+                for (let i = 0; i < 2; i++) {
+                    const particleX = player.x + Math.random() * player.width;
+                    const particleY = player.y + Math.random() * player.height;
+                    ctx.fillStyle = 'rgba(144, 238, 144, 0.6)';
+                    ctx.beginPath();
+                    ctx.arc(particleX, particleY, 1, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 🎯 총알들 그리기 - 3D 효과
+            bullets.forEach(bullet => {
+                const colors = {
+                    'banana': '#ffff00',
+                    'apple': '#ff0000',
+                    'watermelon': '#ff6b6b'
+                };
+                
+                // 총알 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(bullet.x + 1, bullet.y + 1, bullet.width, bullet.height);
+                
+                // 총알
+                ctx.fillStyle = colors[bullet.weapon];
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+
+            // 🐔 치킨들 그리기 - 3D 효과
+            chickens.forEach(chicken => {
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(chicken.x + 2, chicken.y + 2, chicken.width, chicken.height);
+                
+                // 치킨 몸체
+                ctx.fillStyle = chicken.color;
+                ctx.fillRect(chicken.x, chicken.y, chicken.width, chicken.height);
+                
+                // 치킨 얼굴
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(chicken.x + 17, chicken.y + 15, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 눈
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(chicken.x + 15, chicken.y + 12, 2, 0, Math.PI * 2);
+                ctx.arc(chicken.x + 19, chicken.y + 12, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 부리
+                ctx.fillStyle = '#ffa500';
+                ctx.fillRect(chicken.x + 16, chicken.y + 20, 4, 3);
+                
+                // 귀여운 날개 (치킨) - 3D 효과
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(chicken.x - 3, chicken.y + 8, 6, 0, Math.PI * 2);
+                ctx.arc(chicken.x + chicken.width + 3, chicken.y + 8, 6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 🦅 하늘 적들 그리기 - 3D 효과
+            skyEnemies.forEach(enemy => {
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(enemy.x + 2, enemy.y + 2, enemy.width, enemy.height);
+                
+                // 하늘 적 몸체
+                ctx.fillStyle = enemy.color;
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                
+                // 하늘 적 얼굴
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(enemy.x + 15, enemy.y + 15, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 눈
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(enemy.x + 13, enemy.y + 12, 2, 0, Math.PI * 2);
+                ctx.arc(enemy.x + 17, enemy.y + 12, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 부리
+                ctx.fillStyle = '#ffa500';
+                ctx.fillRect(enemy.x + 14, enemy.y + 20, 4, 3);
+                
+                // 귀여운 날개 (하늘 적) - 3D 효과
+                ctx.fillStyle = '#87ceeb';
+                ctx.beginPath();
+                ctx.arc(enemy.x - 5, enemy.y + 8, 10, 0, Math.PI * 2);
+                ctx.arc(enemy.x + enemy.width + 5, enemy.y + 8, 10, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 🍗 대왕 닭다리 그리기 - 3D 효과
+            if (kingChicken) {
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(kingChicken.x + 2, kingChicken.y + 2, kingChicken.width, kingChicken.height);
+                
+                // 대왕 닭다리 몸체
+                ctx.fillStyle = kingChicken.color;
+                ctx.fillRect(kingChicken.x, kingChicken.y, kingChicken.width, kingChicken.height);
+                
+                // 대왕 닭다리 얼굴
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(kingChicken.x + 20, kingChicken.y + 15, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 눈
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(kingChicken.x + 17, kingChicken.y + 12, 2, 0, Math.PI * 2);
+                ctx.arc(kingChicken.x + 23, kingChicken.y + 12, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 귀여운 날개 (대왕 닭다리) - 3D 효과
+                ctx.fillStyle = '#ffb6c1';
+                ctx.beginPath();
+                ctx.arc(kingChicken.x - 5, kingChicken.y + 10, 8, 0, Math.PI * 2);
+                ctx.arc(kingChicken.x + kingChicken.width + 5, kingChicken.y + 10, 8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 🎮 무기 선택 UI (화면 위 오른쪽)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(canvas.width - 150, 10, 140, 80);
+            
+            ctx.fillStyle = 'white';
+            ctx.font = '14px Arial';
+            ctx.fillText('무기 선택:', canvas.width - 140, 30);
+            ctx.fillText('Q: 바나나 🍌', canvas.width - 140, 50);
+            ctx.fillText('A: 사과 🍎', canvas.width - 140, 65);
+            ctx.fillText('W: 수박 🍉', canvas.width - 140, 80);
+
+            // 현재 무기 표시
+            const weaponNames = {
+                'banana': '🍌',
+                'apple': '🍎',
+                'watermelon': '🍉'
+            };
+            ctx.fillStyle = '#ffff00';
+            ctx.font = '24px Arial';
+            ctx.fillText(weaponNames[gameState.currentWeapon], canvas.width - 160, 50);
+
+            // 💖 생명력 하트 UI (화면 위 왼쪽)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(10, 10, 120, 40);
+            
+            ctx.fillStyle = 'white';
+            ctx.font = '16px Arial';
+            ctx.fillText('생명력:', 20, 30);
+            
+            // 하트 그리기
+            for (let i = 0; i < 3; i++) {
+                if (i < gameState.health) {
+                    ctx.fillStyle = '#ff0000'; // 빨간 하트 (살아있음)
+                } else {
+                    ctx.fillStyle = '#666666'; // 회색 하트 (죽음)
+                }
+                ctx.font = '20px Arial';
+                ctx.fillText('♥', 60 + i * 25, 35);
+            }
+
+            // ⏸️ 일시정지 화면
+            if (gameState.isPaused) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 48px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('일시정지', canvas.width / 2, canvas.height / 2 - 50);
+                
+                ctx.fillStyle = '#87ceeb';
+                ctx.font = '24px Arial';
+                ctx.fillText('플레이 버튼을 눌러서 계속하세요! ⏸️', canvas.width / 2, canvas.height / 2);
+                
+                ctx.textAlign = 'left';
+            }
+
+            // 🎮 게임 오버 화면
+            if (gameState.gameOver) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 48px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('게임 오버!', canvas.width / 2, canvas.height / 2 - 50);
+                
+                ctx.fillStyle = '#87ceeb';
+                ctx.font = '24px Arial';
+                ctx.fillText('치킨에게 잡혔어! 하지만 괜찮아! 😊', canvas.width / 2, canvas.height / 2);
+                ctx.fillText(`최종 점수: ${gameState.score}점! 정말 잘했어! 🏆`, canvas.width / 2, canvas.height / 2 + 30);
+                ctx.fillText('R키를 눌러서 다시 도전해보자! 🚀', canvas.width / 2, canvas.height / 2 + 60);
+                
+                ctx.textAlign = 'left';
+            }
+        }
+
+        // 🌸 잔잔한 마을 배경 그리기 함수
+        function drawPeacefulBackground() {
+            // 🌅 잔잔한 하늘 그라데이션
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, '#87CEEB'); // 하늘색
+            gradient.addColorStop(0.5, '#B0E0E6'); // 연한 하늘색
+            gradient.addColorStop(1, '#F0F8FF'); // 아주 연한 하늘색
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, 400);
+
+            // ☀️ 따뜻한 태양 그리기
+            drawWarmSun();
+            
+            // 🌸 꽃들 그리기
+            drawFlowers();
+            
+            // 🌳 나무들 그리기
+            drawTrees();
+            
+            // 🏪 상점 그리기
+            drawShop();
+            
+            // 🌱 잔디 그리기
+            drawGrass();
+        }
+
+        // ☀️ 따뜻한 태양 그리기
+        function drawWarmSun() {
+            const x = canvas.width - 80;
+            const y = 60;
+            
+            // 태양 그라데이션
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, 30);
+            gradient.addColorStop(0, '#FFD700');
+            gradient.addColorStop(0.7, '#FFA500');
+            gradient.addColorStop(1, '#FF8C00');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(x, y, 30, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 태양 빛
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 8; i++) {
+                const angle = (i * Math.PI * 2) / 8;
+                const startX = x + Math.cos(angle) * 35;
+                const startY = y + Math.sin(angle) * 35;
+                const endX = x + Math.cos(angle) * 50;
+                const endY = y + Math.sin(angle) * 50;
+                
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            }
+        }
+
+        // 🌸 꽃들 그리기
+        function drawFlowers() {
+            for (let i = 0; i < 6; i++) {
+                const x = 50 + i * 120;
+                const y = 320 + Math.sin(gameState.frameCount * 0.05 + i) * 5;
+                const flowerColors = ['#FF69B4', '#FF1493', '#FFB6C1', '#FFC0CB', '#DDA0DD', '#98FB98'];
+                const color = flowerColors[i % flowerColors.length];
+                
+                // 꽃잎들
+                for (let j = 0; j < 6; j++) {
+                    const angle = (j * Math.PI * 2) / 6;
+                    const petalX = x + Math.cos(angle) * 12;
+                    const petalY = y + Math.sin(angle) * 12;
+                    
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(petalX, petalY, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // 꽃 중앙
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 꽃 줄기
+                ctx.strokeStyle = '#228B22';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x, y + 6);
+                ctx.lineTo(x, y + 25);
+                ctx.stroke();
+            }
+        }
+
+        // 🌳 나무들 그리기
+        function drawTrees() {
+            for (let i = 0; i < 4; i++) {
+                const x = 100 + i * 150;
+                const y = 280;
+                
+                // 나무 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.fillRect(x + 2, y + 2, 40, 80);
+                
+                // 나무 줄기
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(x + 15, y + 40, 10, 40);
+                
+                // 나무 잎들
+                ctx.fillStyle = '#228B22';
+                ctx.beginPath();
+                ctx.arc(x + 20, y + 30, 25, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 나무 열매
+                ctx.fillStyle = '#FF6347';
+                ctx.beginPath();
+                ctx.arc(x + 20, y + 25, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(x + 15, y + 35, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // 🏪 상점 그리기
+        function drawShop() {
+            const x = 50;
+            const y = 200;
+            
+            // 상점 그림자
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(x + 5, y + 5, 100, 80);
+            
+            // 상점 몸체
+            ctx.fillStyle = '#DEB887';
+            ctx.fillRect(x, y, 100, 80);
+            
+            // 상점 지붕
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x - 5, y, 110, 15);
+            
+            // 상점 창문
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(x + 10, y + 20, 30, 25);
+            ctx.fillRect(x + 60, y + 20, 30, 25);
+            
+            // 상점 문
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x + 40, y + 40, 20, 40);
+            
+            // 상점 간판
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 20, y - 20, 60, 20);
+            
+            // 간판 글자
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText('바나나', x + 25, y - 8);
+            ctx.fillText('상점', x + 35, y + 3);
+            
+            // 상점 장식
+            ctx.fillStyle = '#FF69B4';
+            ctx.beginPath();
+            ctx.arc(x + 10, y + 10, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + 90, y + 10, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 🌱 잔디 그리기
+        function drawGrass() {
+            // 잔디 바닥
+            ctx.fillStyle = '#90EE90';
+            ctx.fillRect(0, 350, canvas.width, 50);
+            
+            // 잔디 세부
+            for (let i = 0; i < 20; i++) {
+                const x = i * 40;
+                const y = 350;
+                
+                ctx.strokeStyle = '#228B22';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + 5, y - 10);
+                ctx.moveTo(x + 10, y);
+                ctx.lineTo(x + 15, y - 8);
+                ctx.moveTo(x + 20, y);
+                ctx.lineTo(x + 25, y - 12);
+                ctx.stroke();
+            }
+        }
+
+        // 🔄 게임 리셋 함수
+        function resetGame() {
+            gameState = {
+                score: 0,
+                gameOver: false,
+                frameCount: 0,
+                currentWeapon: 'banana',
+                weaponLevel: 1,
+                isPaused: false,
+                health: 3
+            };
+            player.x = 100; // 우주에서 시작
+            player.y = 200; // 우주 높이에서 시작
+            player.velocityY = 0;
+            player.isJumping = false;
+            player.canDoubleJump = false;
+            player.jumpCount = 0;
+            player.direction = 1;
+            bullets = [];
+            chickens = [];
+            skyEnemies = []; // 하늘 적도 리셋
+            clouds = []; // 구름도 리셋
+            bouncePads = []; // 바운스 패드도 리셋
+            kingChicken = null; // 대왕 닭다리도 리셋
+            
+            // 버튼 상태 초기화
+            playButton.textContent = '플레이';
+            pauseButton.textContent = '멈추기';
+            playButton.disabled = true;
+            pauseButton.disabled = false;
+            
+            showEncouragement("새로운 치킨 사냥이 시작돼! 파이팅! 💪");
+            console.log("🎮 새 게임 시작! 이번엔 더 멋진 사냥이 될 거야!");
+        }
+
+        // 🎮 게임 루프
+        function gameLoop() {
+            try {
+                update();
+                draw();
+                requestAnimationFrame(gameLoop);
+            } catch (error) {
+                console.error("게임 오류:", error);
+                // 오류가 발생해도 게임이 계속 실행되도록
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // 🌸 게임 시작!
+        console.log("🎉 마을 주민 바나나의 잔잔한 치킨 사냥이 시작되었어!");
+        console.log("💡 조작법:");
+        console.log("   ← → 키: 좌우 이동");
+        console.log("   ↑키: 위로 날아가기");
+        console.log("   T키: 점프");
+        console.log("   U키: 더블점프");
+        console.log("   R키: 슈퍼점프");
+        console.log("   I키: 울트라점프");
+        console.log("   엔터키: 마을 산책");
+        console.log("   스페이스바: 발사");
+        console.log("   Q키: 바나나 무기 🍌");
+        console.log("   A키: 사과 무기 🍎");
+        console.log("   W키: 수박 무기 🍉");
+        console.log("   R키: 다시 시작");
+        console.log("🎯 목표: 마을 치킨들을 물리치고 높은 점수를 얻어보자!");
+        console.log("💝 20점마다 총이 업그레이드돼!");
+        console.log("🌸 마을에서 평화롭게 산책해요!");
+        console.log("☀️ 따뜻한 태양이 비춰요!");
+        console.log("🏪 바나나 상점이 있어요!");
+        console.log("🌳 나무들이 아름다워요!");
+        
+        // 🎵 배경음악 시작
+        initBackgroundMusic();
+        
+        // 버튼 초기 상태 설정
+        playButton.disabled = true;
+        pauseButton.disabled = false;
+        
+        // 게임 시작 시 초기 구름 생성
+        for (let i = 0; i < 3; i++) {
+            spawnCloud();
+        }
+
+        gameLoop();
+        showEncouragement("마을 산책이 시작되었어! 치킨들을 물리쳐보자! 🌸");
+    </script>
+</body>
+</html>
